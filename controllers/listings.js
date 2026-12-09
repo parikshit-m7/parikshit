@@ -4,6 +4,15 @@ const matrixDestinations = require("../utils/ensureDemoListings").destinations;
 const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
 const mapToken = process.env.MAP_TOKEN;
 const geocodingClient = mapToken ? mbxGeocoding({ accessToken: mapToken }) : null;
+
+function listingCoordinates(values = {}) {
+    if (values.latitude === undefined || values.latitude === "" || values.longitude === undefined || values.longitude === "") return null;
+    const latitude = Number(values.latitude);
+    const longitude = Number(values.longitude);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+    // Keep map pins approximate while retaining enough precision for nearby search.
+    return { type: "Point", coordinates: [Number(longitude.toFixed(3)), Number(latitude.toFixed(3))] };
+}
 const popularDestinations = [
     { name: "Agra", terms: ["Agra"], image: "https://images.unsplash.com/photo-1523979934836-981ca2ded72f?auto=format&fit=crop&w=900&q=80" },
     { name: "Varanasi", terms: ["Varanasi"], image: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=900&q=80" },
@@ -34,10 +43,14 @@ module.exports.index = async (req, res) => {
         ...(requestedDestination ? {} : mongoFilter),
         country: /^India$/i,
         isArchived: { $ne: true },
-        isMatrixStay: true,
     };
     if (requestedDestination) filter.destinationKey = requestedDestination.key;
-    if (category) filter.browseCategory = category;
+    if (category) {
+        filter.$and = [
+            ...(filter.$and || []),
+            { $or: [{ browseCategory: category }, { categories: category }] },
+        ];
+    }
     const minPrice = Number(req.query.minPrice);
     const maxPrice = Number(req.query.maxPrice);
 
@@ -200,10 +213,10 @@ module.exports.showListing = async (req, res) => {
 };
 
 module.exports.createListing = ( async (req, res,next) => {
-  let geocodedGeometry;
-  if (geocodingClient) {
+  let geocodedGeometry = listingCoordinates(req.body.listing);
+  if (!geocodedGeometry && geocodingClient) {
     const response = await geocodingClient
-      .forwardGeocode({ query: req.body.listing.location, limit: 1 })
+      .forwardGeocode({ query: [req.body.listing.location, req.body.listing.country].filter(Boolean).join(", "), limit: 1 })
       .send();
     if (response.body.features && response.body.features.length > 0) {
       geocodedGeometry = response.body.features[0].geometry;
@@ -281,9 +294,12 @@ module.exports.updateListing = async (req, res) => {
     }
   }
 
-  if (req.body.listing.location && geocodingClient) {
+  const submittedGeometry = listingCoordinates(req.body.listing);
+  if (submittedGeometry) {
+    listing.geometry = submittedGeometry;
+  } else if (req.body.listing.location && geocodingClient) {
     const response = await geocodingClient
-      .forwardGeocode({ query: req.body.listing.location, limit: 1 })
+      .forwardGeocode({ query: [req.body.listing.location, req.body.listing.country].filter(Boolean).join(", "), limit: 1 })
       .send();
 
     if (response.body.features && response.body.features.length > 0) {

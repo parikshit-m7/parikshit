@@ -6,6 +6,8 @@ module.exports.listingSchema = Joi.object({
         description : Joi.string().required(),
         location : Joi.string().required(),
         country : Joi.string().required(),
+        latitude: Joi.number().min(-90).max(90).allow("", null),
+        longitude: Joi.number().min(-180).max(180).allow("", null),
         price : Joi.number().required().min(0),
         rooms : Joi.number().integer().min(1).max(99).default(1),
         contactPhone: Joi.string().trim().allow("", null).pattern(/^\+?[0-9][0-9\s().-]{6,19}$/),

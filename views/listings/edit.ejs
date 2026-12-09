@@ -135,6 +135,14 @@
       </div>
 
       <div class="mb-3">
+        <label class="form-label" for="listing-location-pin">Nearby search pin (optional)</label>
+        <input type="hidden" name="listing[latitude]" id="listing-latitude">
+        <input type="hidden" name="listing[longitude]" id="listing-longitude">
+        <button type="button" class="btn btn-outline-secondary" id="listing-location-pin">Use current location</button>
+        <div class="form-text" id="listing-location-status" role="status"><%= listing.geometry?.coordinates?.length === 2 ? 'An approximate location pin is already saved. Update it while at the property if needed.' : 'No location pin is saved yet. Use this while at the property so guests nearby can find the stay.' %></div>
+      </div>
+
+      <div class="mb-3">
         <label for="contact-phone" class="form-label">Public contact number <span class="text-muted">(WhatsApp, calls, SMS)</span></label>
         <input id="contact-phone" name="listing[contactPhone]" value="<%= listing.contactPhone || '' %>" type="tel" class="form-control" placeholder="+91 98765 43210" autocomplete="tel">
       </div>
@@ -162,4 +170,5 @@
   </div>
 </div>
 <script src="/js/listing-photo-count.js" defer></script>
+<script src="/js/listing-location.js" defer></script>
 
